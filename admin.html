@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LambaTech Admin Dashboard</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #f1f5f9;
+      color: #071b32;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 40px auto;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 3px 15px #00000010;
+    }
+
+    h1, h2 {
+      margin-bottom: 18px;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+
+    button {
+      background: #12b8c5;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .logout {
+      background: #d93636;
+    }
+
+    .enquiry {
+      border: 1px solid #ddd;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+
+    .enquiry p {
+      margin: 8px 0;
+      overflow-wrap: anywhere;
+    }
+
+    #dashboard {
+      display: none;
+    }
+
+    #status {
+      margin-top: 12px;
+      color: #d93636;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card" id="login">
+    <h1>LambaTech Admin</h1>
+    <p>Sign in to manage customer enquiries.</p>
+
+    <input type="email" id="email"
+      placeholder="Admin email">
+
+    <input type="password" id="password"
+      placeholder="Password">
+
+    <button id="loginBtn">Login</button>
+
+    <p id="status"></p>
+  </div>
+
+  <div id="dashboard">
+
+    <div class="card">
+      <h1>Admin Dashboard</h1>
+      <p>Welcome to LambaTech Solutions.</p>
+      <button class="logout" id="logoutBtn">
+        Logout
+      </button>
+    </div>
+
+    <div class="card">
+      <h2>Customer Enquiries</h2>
+      <div id="enquiries">
+        Loading enquiries...
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyB-CUPtZNWy4HWe5uThpRcXtveHJBj-iLg",
+    authDomain: "lambatech-solutions.firebaseapp.com",
+    projectId: "lambatech-solutions",
+    storageBucket: "lambatech-solutions.firebasestorage.app",
+    messagingSenderId: "1060671999598",
+    appId: "1:1060671999598:web:ca6b698efb3904a13b607f",
+    measurementId: "G-H1YDEK7RJJ"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const adminUID =
+    "XPXgnzgj0wU2L9gyHmhwrCYv5wu1";
+
+  const loginBox = document.getElementById("login");
+  const dashboard = document.getElementById("dashboard");
+  const status = document.getElementById("status");
+  const enquiriesBox = document.getElementById("enquiries");
+
+  document.getElementById("loginBtn").onclick = async () => {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    status.textContent = "Signing in...";
+
+    try {
+      await auth.signInWithEmailAndPassword(email, password);
+    } catch (error) {
+      status.textContent = "Login failed. Check your details.";
+    }
+  };
+
+  document.getElementById("logoutBtn").onclick = () => {
+    auth.signOut();
+  };
+
+  auth.onAuthStateChanged(async user => {
+    if (user && user.uid === adminUID) {
+      loginBox.style.display = "none";
+      dashboard.style.display = "block";
+      status.textContent = "";
+      loadEnquiries();
+    } else {
+      dashboard.style.display = "none";
+      loginBox.style.display = "block";
+
+      if (user) {
+        await auth.signOut();
+        status.textContent = "You are not authorised.";
+      }
+    }
+  });
+
+  async function loadEnquiries() {
+    enquiriesBox.textContent = "Loading enquiries...";
+
+    try {
+      const snapshot = await db.collection("enquiries")
+        .orderBy("createdAt", "desc")
+        .get();
+
+      enquiriesBox.innerHTML = "";
+
+      if (snapshot.empty) {
+        enquiriesBox.textContent = "No enquiries yet.";
+        return;
+      }
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+
+        const card = document.createElement("div");
+        card.className = "enquiry";
+
+        const fields = [
+          ["Name", data.name],
+          ["Email", data.email],
+          ["Phone", data.phone],
+          ["Service", data.service],
+          ["Message", data.message]
+        ];
+
+        fields.forEach(([label, value]) => {
+          const p = document.createElement("p");
+          const strong = document.createElement("strong");
+          strong.textContent = label + ": ";
+          p.appendChild(strong);
+          p.appendChild(document.createTextNode(value || ""));
+          card.appendChild(p);
+        });
+
+        enquiriesBox.appendChild(card);
+      });
+
+    } catch (error) {
+      console.error(error);
+      enquiriesBox.textContent =
+        "Unable to load enquiries. Check your database rules.";
+    }
+  }
+</script>
+
+</body>
+</html>
